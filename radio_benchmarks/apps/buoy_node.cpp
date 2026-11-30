@@ -339,7 +339,7 @@ int main(int argc, char* argv[]) {
     std::vector<TelemetryResult> results;
     std::vector<KemResult> kem_results;
 
-    const std::vector<size_t> payloads = {8, 16, 32, 64, 128, 256};
+    const std::vector<size_t> payloads = {8, 16, 32, 53, 64, 128, 256};
     const int PACKETS_PER_RUN = 100;
     const int HANDSHAKES_PER_RUN = 50;
 
