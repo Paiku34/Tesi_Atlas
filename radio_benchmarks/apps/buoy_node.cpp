@@ -62,7 +62,7 @@ struct KemResult {
     int retries;
 };
 
-static int adaptive_timeout_ms(size_t frame_bytes, int base_timeout_ms = 1500) {
+static int adaptive_timeout_ms(size_t frame_bytes, int base_timeout_ms = 400) {
     // A 57600 baud, 1 byte ~= 0.17 ms
     double tx_time_ms = (static_cast<double>(frame_bytes) * 10.0 / 57600.0) * 1000.0;
     int estimated_ms = static_cast<int>(tx_time_ms * 2.5) + base_timeout_ms;
@@ -145,7 +145,7 @@ void run_telemetry_burst(SerialPort& serial,
 
             serial.write_exact(frame.data(), frame.size());
 
-            int to_ms = adaptive_timeout_ms(frame_bytes, 1000);
+            int to_ms = adaptive_timeout_ms(frame_bytes, 400);
             if (wait_for_ack(serial, current_seq, to_ms, e2e_latency_ms, t_e2e_start, true)) {
                 ack_ok = true;
                 break;
