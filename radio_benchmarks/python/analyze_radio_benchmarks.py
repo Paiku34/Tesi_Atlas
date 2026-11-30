@@ -54,7 +54,9 @@ PALETTE = {
     "X25519 (Libsodium)": "#16a085",
     "ML-KEM-512 (liboqs)": "#3498db",
     "ML-KEM-768 (liboqs)": "#e74c3c",
-    "ML-KEM-1024 (liboqs)": "#9b59b6"
+    "ML-KEM-1024 (liboqs)": "#9b59b6",
+    "RSA-1024 (e=3, OpenSSL)": "#d35400",
+    "RSA-2048 (e=3, OpenSSL)": "#c0392b"
 }
 
 KEM_ID_MAP = {
@@ -65,7 +67,12 @@ KEM_ID_MAP = {
 }
 
 def clean_label(label: str) -> str:
-    return str(label).replace(" (Libsodium)", "").replace(" (liboqs)", "").replace(" (OpenSSL)", "").replace(" (ascon-c)", "")
+    return (str(label)
+            .replace(" (Libsodium)", "")
+            .replace(" (liboqs)", "")
+            .replace(" (OpenSSL)", "")
+            .replace(" (ascon-c)", "")
+            .replace(" (e=3, OpenSSL)", " (e=3)"))
 
 def compute_ci95(data):
     clean = np.array(data[~np.isnan(data)], dtype=float)
