@@ -245,14 +245,25 @@ void run_kem_handshake_test(SerialPort& serial,
 
             auto t_wait_chlng = std::chrono::steady_clock::now();
             while (std::chrono::duration_cast<std::chrono::milliseconds>(
-                       std::chrono::steady_clock::now() - t_wait_chlng).count() < 5500) {
+                       std::chrono::steady_clock::now() - t_wait_chlng).count() < 4500) {
                 if (serial.read_byte(magic, 100) && magic == MAGIC_KEM_CHLNG) {
                     chlng.magic = magic;
                     if (serial.read_exact(reinterpret_cast<uint8_t*>(&chlng) + 1, sizeof(KemChallengeHeader) - 1, 500)) {
-                        if (chlng.kem_id == static_cast<uint8_t>(algo) &&
-                            chlng.hs_index == static_cast<uint16_t>(h)) {
-                            got_challenge = true;
-                            break;
+                        if (chlng.kem_id == static_cast<uint8_t>(algo)) {
+                            if (chlng.hs_index == static_cast<uint16_t>(h)) {
+                                got_challenge = true;
+                                break;
+                            } else if (chlng.hs_index > static_cast<uint16_t>(h) &&
+                                       chlng.hs_index < static_cast<uint16_t>(num_handshakes)) {
+                                // GS gia avanzata: riallinea l'indice marcando i tentativi saltati come falliti
+                                while (h < static_cast<int>(chlng.hs_index)) {
+                                    std::cout << "  [TIMEOUT Handshake " << (h + 1) << "/" << num_handshakes << "]\n";
+                                    kem_results.push_back({kem_name, false, 0, 0, 0, 0});
+                                    h++;
+                                }
+                                got_challenge = true;
+                                break;
+                            }
                         }
                     } else {
                         serial.flush();
@@ -262,7 +273,6 @@ void run_kem_handshake_test(SerialPort& serial,
 
             if (!got_challenge) {
                 std::cerr << "  [WARN] Timeout attesa Challenge GS per " << kem_name << "\n";
-                serial.flush();
                 if (r < max_retries) retries_used++;
                 continue;
             }
@@ -331,7 +341,6 @@ void run_kem_handshake_test(SerialPort& serial,
                 crypto.derive_session_keys(label, shared_secret.data(), shared_secret.size());
                 break;
             }
-            serial.flush();
             if (r < max_retries) {
                 retries_used++;
             }

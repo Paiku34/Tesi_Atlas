@@ -187,7 +187,7 @@ int main(int argc, char* argv[]) {
             if (kem_campaign_active && waiting_kem_response) {
                 auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::steady_clock::now() - t_hs_send).count();
-                if (elapsed_ms >= 5000) {
+                if (elapsed_ms >= 6500) {
                     auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::system_clock::now().time_since_epoch()).count();
                     std::cout << "[TIMEOUT KEM] Alg: " << static_cast<int>(current_kem_id)
