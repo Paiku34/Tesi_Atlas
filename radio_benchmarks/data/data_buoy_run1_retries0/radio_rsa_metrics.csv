@@ -1,0 +1,4 @@
+Algorithm,Payload_B,Ciphertext_B,Frame_B,Ciphertext_Expansion_B,Ciphertext_Inflation_Ratio,Ciphertext_Inflation_pct,Avg_Encrypt_Time_ms,Min_Encrypt_Time_ms,Max_Encrypt_Time_ms,Samples
+RSA-1024 (e=3, OpenSSL),53,128,136,75,2.4151,141.51,0.2097,0.1780,0.7280,100
+RSA-2048 (e=3, OpenSSL),53,256,264,203,4.8302,383.02,0.2313,0.2095,0.3134,100
+RSA-3072 (e=3, OpenSSL),53,384,392,331,7.2453,624.53,0.2909,0.2621,1.0469,100
