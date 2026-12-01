@@ -100,6 +100,8 @@ private:
     EVP_PKEY* gs_rsa1024_sk_ = nullptr;
     EVP_PKEY* gs_rsa2048_pk_ = nullptr;
     EVP_PKEY* gs_rsa2048_sk_ = nullptr;
+    EVP_PKEY* gs_rsa3072_pk_ = nullptr;
+    EVP_PKEY* gs_rsa3072_sk_ = nullptr;
 
     bool is_gs_ = false;
 };

@@ -32,7 +32,8 @@ enum class CryptoAlgorithm : uint8_t {
     CHACHA20_SODIUM  = 3, // ChaCha20-Poly1305 (Libsodium)
     CHACHA20_OPENSSL = 4, // ChaCha20-Poly1305 (OpenSSL)
     RSA_1024_E3      = 5, // RSA-1024 OAEP-SHA256 (e=3, solo confronto uplink)
-    RSA_2048_E3      = 6  // RSA-2048 OAEP-SHA256 (e=3, solo confronto uplink)
+    RSA_2048_E3      = 6, // RSA-2048 OAEP-SHA256 (e=3, solo confronto uplink)
+    RSA_3072_E3      = 7  // RSA-3072 OAEP-SHA256 (e=3, solo confronto uplink)
 };
 
 inline bool is_aead_algorithm(CryptoAlgorithm algo) {

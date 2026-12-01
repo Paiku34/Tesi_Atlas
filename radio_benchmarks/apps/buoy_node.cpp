@@ -62,6 +62,20 @@ struct KemResult {
     int retries;
 };
 
+struct RsaMetricsResult {
+    std::string algo_name;
+    size_t payload_bytes;
+    size_t ciphertext_bytes;
+    size_t frame_bytes;
+    size_t ciphertext_expansion_bytes;
+    double ciphertext_inflation_ratio;
+    double ciphertext_inflation_pct;
+    double avg_encrypt_time_ms;
+    double min_encrypt_time_ms;
+    double max_encrypt_time_ms;
+    int samples;
+};
+
 static int adaptive_timeout_ms(size_t frame_bytes, int base_timeout_ms = 1500) {
     // A 57600 baud, 1 byte ~= 0.17 ms
     double tx_time_ms = (static_cast<double>(frame_bytes) * 10.0 / 57600.0) * 1000.0;
@@ -100,13 +114,18 @@ void run_telemetry_burst(SerialPort& serial,
                          int num_packets,
                          std::vector<TelemetryResult>& results,
                          uint32_t& seq_counter,
-                         int max_retries = 0) {
+                         int max_retries = 0,
+                         RsaMetricsResult* out_rsa_metrics = nullptr) {
 
     std::cout << "  > Test " << algo_name << " | Payload: " << payload_size << " B | " << num_packets << " pacchetti...\n";
     std::vector<uint8_t> dummy_payload(payload_size);
     for (size_t i = 0; i < payload_size; ++i) {
         dummy_payload[i] = static_cast<uint8_t>((i + 1) & 0xFF);
     }
+
+    std::vector<double> enc_times_ms;
+    size_t recorded_ct_bytes = 0;
+    size_t recorded_frame_bytes = 0;
 
     for (int p = 0; p < num_packets; ++p) {
         uint32_t current_seq = ++seq_counter;
@@ -123,11 +142,19 @@ void run_telemetry_burst(SerialPort& serial,
         for (int r = 0; r <= max_retries; ++r) {
             std::vector<uint8_t> ciphertext;
             uint8_t tag[AEAD_TAG_LEN];
+            auto t_enc_start = std::chrono::steady_clock::now();
             bool ok = crypto.encrypt(algo, current_seq, dummy_payload.data(), dummy_payload.size(), ciphertext, tag);
+            auto t_enc_end = std::chrono::steady_clock::now();
 
             if (!ok) {
                 std::cerr << "    [ERR] Cifratura fallita per seq " << current_seq << "\n";
                 break;
+            }
+
+            if (r == 0) {
+                double enc_ms = std::chrono::duration<double, std::milli>(t_enc_end - t_enc_start).count();
+                enc_times_ms.push_back(enc_ms);
+                recorded_ct_bytes = ciphertext.size();
             }
 
             TelemetryHeader header{MAGIC_TELEMETRY, static_cast<uint8_t>(algo), current_seq, static_cast<uint16_t>(ciphertext.size())};
@@ -141,6 +168,9 @@ void run_telemetry_burst(SerialPort& serial,
             }
 
             frame_bytes = frame.size();
+            if (r == 0) {
+                recorded_frame_bytes = frame_bytes;
+            }
             overhead_pct = ((static_cast<double>(frame_bytes) - payload_size) / payload_size) * 100.0;
 
             serial.write_exact(frame.data(), frame.size());
@@ -159,6 +189,30 @@ void run_telemetry_burst(SerialPort& serial,
         results.push_back({algo_name, payload_size, e2e_latency_ms, ack_ok, frame_bytes, overhead_pct, goodput_bps, retries_used});
 
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    }
+
+    if (out_rsa_metrics && !enc_times_ms.empty()) {
+        double sum_ms = std::accumulate(enc_times_ms.begin(), enc_times_ms.end(), 0.0);
+        auto minmax_it = std::minmax_element(enc_times_ms.begin(), enc_times_ms.end());
+        size_t expansion_b = (recorded_ct_bytes > payload_size) ? (recorded_ct_bytes - payload_size) : 0;
+        double inflation_ratio = (payload_size > 0) ? (static_cast<double>(recorded_ct_bytes) / payload_size) : 0.0;
+        double inflation_pct = (payload_size > 0)
+            ? ((static_cast<double>(recorded_ct_bytes) - payload_size) / payload_size) * 100.0
+            : 0.0;
+
+        *out_rsa_metrics = {
+            algo_name,
+            payload_size,
+            recorded_ct_bytes,
+            recorded_frame_bytes,
+            expansion_b,
+            inflation_ratio,
+            inflation_pct,
+            sum_ms / static_cast<double>(enc_times_ms.size()),
+            *minmax_it.first,
+            *minmax_it.second,
+            static_cast<int>(enc_times_ms.size())
+        };
     }
 }
 
@@ -311,6 +365,7 @@ int main(int argc, char* argv[]) {
 
     std::string csv_out = data_dir + "/radio_telemetry_results.csv";
     std::string kem_csv_out = data_dir + "/radio_kem_results.csv";
+    std::string rsa_csv_out = data_dir + "/radio_rsa_metrics.csv";
 
     // Crea automaticamente la directory data se non esiste
     ensure_directory_exists(data_dir);
@@ -338,6 +393,7 @@ int main(int argc, char* argv[]) {
     uint32_t seq_counter = 1000;
     std::vector<TelemetryResult> results;
     std::vector<KemResult> kem_results;
+    std::vector<RsaMetricsResult> rsa_results;
 
     const std::vector<size_t> payloads = {8, 16, 32, 64, 128, 256};
     const int PACKETS_PER_RUN = 100;
@@ -391,12 +447,17 @@ int main(int argc, char* argv[]) {
     constexpr size_t TDM_PAYLOAD_BYTES = 53; // 10 samples x 3 canali x 14 bit = 420 bit -> 53 B
     const std::vector<std::pair<CryptoAlgorithm, std::string>> rsa_algos = {
         {CryptoAlgorithm::RSA_1024_E3, "RSA-1024 (e=3, OpenSSL)"},
-        {CryptoAlgorithm::RSA_2048_E3, "RSA-2048 (e=3, OpenSSL)"}
+        {CryptoAlgorithm::RSA_2048_E3, "RSA-2048 (e=3, OpenSSL)"},
+        {CryptoAlgorithm::RSA_3072_E3, "RSA-3072 (e=3, OpenSSL)"}
     };
 
     for (const auto& alg : rsa_algos) {
         std::cout << "\n--- AVVIO TEST TELEMETRIA ASIMMETRICA: " << alg.second << " ---\n";
-        run_telemetry_burst(serial, crypto, alg.first, alg.second, TDM_PAYLOAD_BYTES, PACKETS_PER_RUN, results, seq_counter, max_retries);
+        RsaMetricsResult rsa_metric{};
+        run_telemetry_burst(serial, crypto, alg.first, alg.second, TDM_PAYLOAD_BYTES, PACKETS_PER_RUN, results, seq_counter, max_retries, &rsa_metric);
+        if (rsa_metric.samples > 0) {
+            rsa_results.push_back(rsa_metric);
+        }
     }
 
     // Esportazione CSV Telemetria (solo metriche di rete / E2E)
@@ -439,7 +500,32 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    // Esportazione CSV Metriche RSA (tempi medi di cifratura e ciphertext inflation)
+    if (!rsa_results.empty()) {
+        std::ofstream out(rsa_csv_out);
+        if (!out) {
+            std::cerr << "[ERRORE FATALE] Impossibile creare il file CSV metriche RSA: " << rsa_csv_out << "\n";
+        } else {
+            out << "Algorithm,Payload_B,Ciphertext_B,Frame_B,Ciphertext_Expansion_B,Ciphertext_Inflation_Ratio,Ciphertext_Inflation_pct,Avg_Encrypt_Time_ms,Min_Encrypt_Time_ms,Max_Encrypt_Time_ms,Samples\n";
+            out << std::fixed;
+            for (const auto& r : rsa_results) {
+                out << r.algo_name << ","
+                    << r.payload_bytes << ","
+                    << r.ciphertext_bytes << ","
+                    << r.frame_bytes << ","
+                    << r.ciphertext_expansion_bytes << ","
+                    << std::setprecision(4) << r.ciphertext_inflation_ratio << ","
+                    << std::setprecision(2) << r.ciphertext_inflation_pct << ","
+                    << std::setprecision(4) << r.avg_encrypt_time_ms << ","
+                    << std::setprecision(4) << r.min_encrypt_time_ms << ","
+                    << std::setprecision(4) << r.max_encrypt_time_ms << ","
+                    << r.samples << "\n";
+            }
+            std::cout << "[OK] Salvato CSV metriche RSA in: " << rsa_csv_out << "\n";
+        }
+    }
+
     std::cout << "\n[OK] Campagna completata con successo!\n"
-              << "     File generati: " << csv_out << " e " << kem_csv_out << "\n";
+              << "     File generati: " << csv_out << ", " << kem_csv_out << " e " << rsa_csv_out << "\n";
     return 0;
 }

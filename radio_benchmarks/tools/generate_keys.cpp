@@ -78,7 +78,7 @@ int main(int argc, char* argv[]) {
     std::cout << "[WARN] liboqs non disponibile, ML-KEM saltato.\n";
 #endif
 
-    // 4. Chiavi Statiche Ground Station RSA (1024 e 2048 bit, esponente pubblico e = 3)
+    // 4. Chiavi Statiche Ground Station RSA (1024, 2048 e 3072 bit, esponente pubblico e = 3)
     auto gen_rsa_keypair = [&](int bits, const std::string& prefix) {
         EVP_PKEY_CTX* ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr);
         if (!ctx) {
@@ -120,6 +120,7 @@ int main(int argc, char* argv[]) {
 
     gen_rsa_keypair(1024, "gs_rsa1024");
     gen_rsa_keypair(2048, "gs_rsa2048");
+    gen_rsa_keypair(3072, "gs_rsa3072");
 
     std::cout << "\n[PROVISIONING COMPLETATO CON SUCCESSO]\n";
     std::cout << "Nota: Copiare i file .pub e psk.key sul Raspberry Pi (Boa).\n";

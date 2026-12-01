@@ -93,6 +93,8 @@ CryptoEngine::~CryptoEngine() {
     if (gs_rsa1024_sk_) EVP_PKEY_free(gs_rsa1024_sk_);
     if (gs_rsa2048_pk_) EVP_PKEY_free(gs_rsa2048_pk_);
     if (gs_rsa2048_sk_) EVP_PKEY_free(gs_rsa2048_sk_);
+    if (gs_rsa3072_pk_) EVP_PKEY_free(gs_rsa3072_pk_);
+    if (gs_rsa3072_sk_) EVP_PKEY_free(gs_rsa3072_sk_);
 }
 
 bool CryptoEngine::load_provisioning(const std::string& prov_dir, bool is_ground_station) {
@@ -139,16 +141,18 @@ bool CryptoEngine::load_provisioning(const std::string& prov_dir, bool is_ground
     load_kem(OQS_KEM_alg_ml_kem_1024, "gs_mlkem1024", gs_mlkem1024_pk_, gs_mlkem1024_sk_);
 #endif
 
-    // 3. Carica chiavi statiche GS RSA (1024 e 2048 bit, e=3)
+    // 3. Carica chiavi statiche GS RSA (1024, 2048 e 3072 bit, e=3)
     gs_rsa1024_pk_ = load_rsa_pub(prov_dir + "/gs_rsa1024.pub");
     gs_rsa2048_pk_ = load_rsa_pub(prov_dir + "/gs_rsa2048.pub");
-    if (!gs_rsa1024_pk_ || !gs_rsa2048_pk_) {
+    gs_rsa3072_pk_ = load_rsa_pub(prov_dir + "/gs_rsa3072.pub");
+    if (!gs_rsa1024_pk_ || !gs_rsa2048_pk_ || !gs_rsa3072_pk_) {
         std::cerr << "[CryptoEngine] [WARN] Chiavi pubbliche RSA non trovate in '" << prov_dir << "'\n";
     }
     if (is_gs_) {
         gs_rsa1024_sk_ = load_rsa_sec(prov_dir + "/gs_rsa1024.sec");
         gs_rsa2048_sk_ = load_rsa_sec(prov_dir + "/gs_rsa2048.sec");
-        if (!gs_rsa1024_sk_ || !gs_rsa2048_sk_) {
+        gs_rsa3072_sk_ = load_rsa_sec(prov_dir + "/gs_rsa3072.sec");
+        if (!gs_rsa1024_sk_ || !gs_rsa2048_sk_ || !gs_rsa3072_sk_) {
             std::cerr << "[CryptoEngine] [WARN] Chiavi private RSA non trovate in '" << prov_dir << "'\n";
         }
     }
@@ -295,8 +299,13 @@ bool CryptoEngine::encrypt(CryptoAlgorithm algo,
         return ok;
     }
 
-    if (algo == CryptoAlgorithm::RSA_1024_E3 || algo == CryptoAlgorithm::RSA_2048_E3) {
-        EVP_PKEY* pk = (algo == CryptoAlgorithm::RSA_1024_E3) ? gs_rsa1024_pk_ : gs_rsa2048_pk_;
+    if (algo == CryptoAlgorithm::RSA_1024_E3 ||
+        algo == CryptoAlgorithm::RSA_2048_E3 ||
+        algo == CryptoAlgorithm::RSA_3072_E3) {
+        EVP_PKEY* pk = nullptr;
+        if (algo == CryptoAlgorithm::RSA_1024_E3) pk = gs_rsa1024_pk_;
+        else if (algo == CryptoAlgorithm::RSA_2048_E3) pk = gs_rsa2048_pk_;
+        else if (algo == CryptoAlgorithm::RSA_3072_E3) pk = gs_rsa3072_pk_;
         if (!pk) return false;
 
         std::memset(out_tag, 0, AEAD_TAG_LEN);
@@ -412,9 +421,14 @@ bool CryptoEngine::decrypt(CryptoAlgorithm algo,
         return ok;
     }
 
-    if (algo == CryptoAlgorithm::RSA_1024_E3 || algo == CryptoAlgorithm::RSA_2048_E3) {
+    if (algo == CryptoAlgorithm::RSA_1024_E3 ||
+        algo == CryptoAlgorithm::RSA_2048_E3 ||
+        algo == CryptoAlgorithm::RSA_3072_E3) {
         if (!is_gs_) return false;
-        EVP_PKEY* sk = (algo == CryptoAlgorithm::RSA_1024_E3) ? gs_rsa1024_sk_ : gs_rsa2048_sk_;
+        EVP_PKEY* sk = nullptr;
+        if (algo == CryptoAlgorithm::RSA_1024_E3) sk = gs_rsa1024_sk_;
+        else if (algo == CryptoAlgorithm::RSA_2048_E3) sk = gs_rsa2048_sk_;
+        else if (algo == CryptoAlgorithm::RSA_3072_E3) sk = gs_rsa3072_sk_;
         if (!sk) return false;
 
         EVP_PKEY_CTX* ctx = EVP_PKEY_CTX_new(sk, nullptr);
