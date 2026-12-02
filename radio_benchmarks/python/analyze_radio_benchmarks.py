@@ -20,6 +20,7 @@ Supporta sia la cartella principale data/ sia sottocartelle per le diverse run/c
 
 import os
 import sys
+import io
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -56,7 +57,8 @@ PALETTE = {
     "ML-KEM-768 (liboqs)": "#e74c3c",
     "ML-KEM-1024 (liboqs)": "#9b59b6",
     "RSA-1024 (e=3, OpenSSL)": "#d35400",
-    "RSA-2048 (e=3, OpenSSL)": "#c0392b"
+    "RSA-2048 (e=3, OpenSSL)": "#c0392b",
+    "RSA-3072 (e=3, OpenSSL)": "#7f8c8d"
 }
 
 KEM_ID_MAP = {
@@ -84,6 +86,23 @@ def compute_ci95(data):
     margin = st.t.ppf(0.975, df=n - 1) * sem
     return mean, np.std(clean, ddof=1), margin, n
 
+def load_telemetry_csv(csv_path: Path) -> pd.DataFrame:
+    """Legge il CSV di telemetria gestendo eventuali virgole non quotate nella prima colonna (Algorithm)."""
+    rows = []
+    with open(csv_path, "r", encoding="utf-8") as f:
+        header = f.readline().strip().split(",")
+        expected_cols = len(header)
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split(",")
+            if len(parts) > expected_cols:
+                extra = len(parts) - expected_cols
+                parts = [",".join(parts[: extra + 1])] + parts[extra + 1 :]
+            rows.append(parts)
+    return pd.DataFrame(rows, columns=header)
+
 # =============================================================================
 # 1. Analisi Telemetria
 # =============================================================================
@@ -92,7 +111,7 @@ def plot_telemetry_metrics(csv_path: Path, out_dir: Path):
         return
 
     print(f"  [+] Telemetria da: {csv_path.name}")
-    df = pd.read_csv(csv_path)
+    df = load_telemetry_csv(csv_path)
 
     df["Payload_B"] = pd.to_numeric(df["Payload_B"], errors="coerce")
     df["Success"] = pd.to_numeric(df["Success"], errors="coerce").fillna(0).astype(int)
