@@ -6,6 +6,7 @@ Calcolo completo di TUTTE le metriche della presentazione (Cicli, Latenza, RAM, 
 """
 
 import os
+import re
 import sys
 import subprocess
 import glob
@@ -79,7 +80,8 @@ def find_csv(filenames):
 
 
 def clean_scheme_label(name):
-    return str(name).replace(" (Libsodium)", "")
+    s = str(name).replace(" One-Way (PSK Auth)", "")
+    return re.sub(r"\s*\([^)]*\)", "", s).strip()
 
 def compute_ci95(data, filter_interrupts=True):
     """
@@ -196,10 +198,10 @@ def analyze_bulk_encryption():
             capsize=4,
             capthick=1.2
         )
-    ax.set_xlabel('Payload Dimension (Bytes)')
-    ax.set_ylabel('Latency per Packet (μs)')
-    ax.set_title('Bulk Encryption Latency vs Packet Size')
-    ax.set_xticks([8, 16, 32, 64, 128, 256, 512, 1024])
+    ax.set_xlabel('Payload Size [Bytes]')
+    ax.set_ylabel('Mean Encryption Latency per Packet [μs]')
+    ax.set_title('Encryption Latency vs Payload Size')
+    ax.set_xticks([32, 64, 128, 256, 512, 1024])
     ax.grid(True)
     ax.legend(frameon=True)
     plt.tight_layout()
@@ -216,10 +218,10 @@ def analyze_bulk_encryption():
             label=algo,
             marker='s'
         )
-    ax.set_xlabel('Payload Dimension (Bytes)')
-    ax.set_ylabel('Effective Throughput (MB/s)')
-    ax.set_title('Symmetric AEAD Throughput Scaling across Packet Sizes')
-    ax.set_xticks([8, 16, 32, 64, 128, 256, 512, 1024])
+    ax.set_xlabel('Payload Size [Bytes]')
+    ax.set_ylabel('Computational Throughput [MB/s]')
+    ax.set_title('Computational Throughput vs Payload Size')
+    ax.set_xticks([32, 64, 128, 256, 512, 1024])
     ax.grid(True)
     ax.legend(frameon=True)
     plt.tight_layout()
@@ -339,8 +341,7 @@ def analyze_key_management():
     ax1.set_yticks(y_pos)
     ax1.set_yticklabels(display_schemes)
     ax1.invert_yaxis()
-    ax1.set_xlabel('Computation Latency (μs)', color='#2980b9')
-    ax1.tick_params(axis='x', labelcolor='#2980b9')
+    ax1.set_xlabel('Computation Latency [μs]')
     ax1.grid(True, axis='x')
 
     for i, (b, mean) in enumerate(zip(bytes_exchanged, means)):
