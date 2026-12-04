@@ -39,8 +39,6 @@ plt.rcParams.update({
     "legend.fontsize": 10,
     "grid.alpha": 0.3,
     "grid.linestyle": "--",
-    "axes.spines.top": False,
-    "axes.spines.right": False,
 })
 
 
