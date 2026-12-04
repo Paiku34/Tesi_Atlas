@@ -2,8 +2,8 @@
 """
 KEM Retransmission Comparison (retries=0 vs retries=2)
 Generates two separate publication-ready figures:
-  1. confronto_kem_pdr.png         : Side-by-side PDR (%) for all KEMs (retries=0 vs retries=2)
-  2. dettaglio_mlkem1024_esiti.png : Grouped horizontal bar chart of ML-KEM-1024 outcomes
+1. radio_kem_pdr_comparison.png      : Side-by-side PDR (%) for all KEMs (retries=0 vs retries=2)
+2. radio_mlkem1024_outcomes.png      : Grouped horizontal bar chart of ML-KEM-1024 outcomes
 """
 
 from pathlib import Path
@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 SCRIPT_DIR = Path(__file__).resolve().parent
 BASE_DIR = SCRIPT_DIR.parent
 DATA_DIR = BASE_DIR / "data"
-OUT_DIR = BASE_DIR / "plots" / "confronto_ritrasmissioni"
+OUT_DIR = BASE_DIR / "plots" / "kem_retrasmissions"
 
 RUN_R0 = DATA_DIR / "data_GS_run2_retries0" / "ground_station_kem_results.csv"
 RUN_R2 = DATA_DIR / "data_GS_run1_retries2" / "ground_station_kem_results.csv"
@@ -120,16 +120,37 @@ def plot_mlkem1024_details(df_r0: pd.DataFrame, df_r2: pd.DataFrame, out_path: P
     v0 = [c0[cat] for cat in categories]
     v2 = [c2[cat] for cat in categories]
 
+    ok0 = c0["Passed (0 retries)"]
+    ok2 = c2["Passed (0 retries)"] + c2["Passed (1 retry)"] + c2["Passed (2 retries)"]
+    n0 = sum(c0.values())
+    n2 = sum(c2.values())
+
     fig, ax = plt.subplots(figsize=(8.6, 5.0))
     y = np.arange(len(categories))
     h = 0.34
 
-    b0 = ax.barh(y - h / 2, v0, h, label="retries = 0 (25/50 OK, 50%)", color=COLOR_R0, edgecolor="#2c3e50", linewidth=0.8)
-    b2 = ax.barh(y + h / 2, v2, h, label="retries = 2 (41/50 OK, 82%)", color=COLOR_R2, edgecolor="#2c3e50", linewidth=0.8)
+    b0 = ax.barh(
+        y - h / 2,
+        v0,
+        h,
+        label=f"retries = 0 ({ok0}/{n0} OK, {ok0 / n0 * 100:.0f}%)",
+        color=COLOR_R0,
+        edgecolor="#2c3e50",
+        linewidth=0.8,
+    )
+    b2 = ax.barh(
+        y + h / 2,
+        v2,
+        h,
+        label=f"retries = 2 ({ok2}/{n2} OK, {ok2 / n2 * 100:.0f}%)",
+        color=COLOR_R2,
+        edgecolor="#2c3e50",
+        linewidth=0.8,
+    )
 
-    for bar in list(b0) + list(b2):
+    for bar, tot in zip(list(b0) + list(b2), [n0] * len(b0) + [n2] * len(b2)):
         w_val = bar.get_width()
-        pct = (w_val / 50.0) * 100.0
+        pct = (w_val / tot) * 100.0
         ax.annotate(
             f"{int(w_val)} ({pct:.0f}%)",
             xy=(w_val, bar.get_y() + bar.get_height() / 2),
@@ -142,7 +163,7 @@ def plot_mlkem1024_details(df_r0: pd.DataFrame, df_r2: pd.DataFrame, out_path: P
             fontweight="bold" if w_val > 0 else "normal",
         )
 
-    ax.set_title("ML-KEM-1024 Handshake Outcomes (n = 50 per run)", pad=12)
+    ax.set_title(f"ML-KEM-1024 Handshake Outcomes (n = {n0} per run)", pad=12)
     ax.set_xlabel("Number of Handshakes")
     ax.set_yticks(y)
     ax.set_yticklabels(categories)
@@ -161,8 +182,8 @@ def main():
     df_r0 = load_kem(RUN_R0)
     df_r2 = load_kem(RUN_R2)
 
-    plot_pdr_comparison(df_r0, df_r2, OUT_DIR / "confronto_kem_pdr.png")
-    plot_mlkem1024_details(df_r0, df_r2, OUT_DIR / "dettaglio_mlkem1024_esiti.png")
+    plot_pdr_comparison(df_r0, df_r2, OUT_DIR / "radio_kem_pdr_comparison.png")
+    plot_mlkem1024_details(df_r0, df_r2, OUT_DIR / "radio_mlkem1024_outcomes.png")
 
 
 if __name__ == "__main__":
