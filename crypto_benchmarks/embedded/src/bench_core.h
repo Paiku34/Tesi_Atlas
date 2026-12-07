@@ -60,10 +60,41 @@ typedef struct {
 #define MAX_PAYLOAD_SIZE         1024
 #define MAX_CIPHERTEXT_SIZE      (MAX_PAYLOAD_SIZE + 64)
 
+/* Parametri suite Key Management (allineati a benchmark_core.hpp) */
+#define KEY_MGMT_WARMUP_ITERATIONS       50
+#define KEY_MGMT_MEASUREMENT_ITERATIONS  1000
+
+/* Costanti unificate del protocollo Secure Sonobuoy Telemetry (NATO ANEP-96 / ATLAS) */
+#define HANDSHAKE_NONCE_BYTES  32 /* Nonce casuale GS e Boa (256 bit, entropia e anti-replay) */
+#define PSK_TAG_BYTES          16 /* Tag MAC autenticazione PSK trasmesso su canale (128 bit) */
+#define SESSION_KEY_BYTES      32 /* Chiave di sessione simmetrica derivata (256 bit per AEAD) */
+#define AEAD_TAG_BYTES         16 /* Tag di autenticazione AEAD standard (128 bit) */
+
+/* Etichette di contesto HKDF (Domain Separation) */
+#define HKDF_LABEL_SYMM        "ATLAS_SH"
+#define HKDF_LABEL_ECDH        "ATLAS_ECDH"
+#define HKDF_LABEL_MLKEM       "ATLAS_MLKEM"
+
+/* Confronto a tempo costante (sostituisce sodium_memcmp su bare-metal) */
+static inline int bench_consttime_memcmp(const void *a, const void *b, size_t len) {
+    const volatile uint8_t *pa = (const volatile uint8_t *)a;
+    const volatile uint8_t *pb = (const volatile uint8_t *)b;
+    uint8_t diff = 0;
+    for (size_t i = 0; i < len; i++) {
+        diff |= (uint8_t)(pa[i] ^ pb[i]);
+    }
+    return (diff == 0) ? 0 : -1;
+}
+
 /* Abilita l'emissione seriale dei singoli record CSV raw (1 riga per iterazione)
  * per compatibilita' totale con analyze_benchmarks.py */
 #ifndef EMIT_RAW_CSV_SAMPLES
 #define EMIT_RAW_CSV_SAMPLES     1
+#endif
+
+/* Buffer condiviso per campionamento cicli senza interferenza UART */
+#if EMIT_RAW_CSV_SAMPLES
+uint32_t *bench_get_sample_cycles_buf(size_t *capacity);
 #endif
 
 /* Esegue il benchmark per una lista di payload sizes con output compatibile al CSV originale:

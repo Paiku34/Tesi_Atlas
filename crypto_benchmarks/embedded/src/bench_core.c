@@ -11,6 +11,17 @@
 static uint8_t s_payload_buf[MAX_PAYLOAD_SIZE];
 static uint8_t s_ciphertext_buf[MAX_CIPHERTEXT_SIZE];
 
+#if EMIT_RAW_CSV_SAMPLES
+static uint32_t s_sample_cycles[AEAD_BENCH_ITERATIONS];
+
+uint32_t *bench_get_sample_cycles_buf(size_t *capacity) {
+    if (capacity) {
+        *capacity = AEAD_BENCH_ITERATIONS;
+    }
+    return s_sample_cycles;
+}
+#endif
+
 static bool s_bulk_header_printed = false;
 static bool s_km_header_printed = false;
 
@@ -72,8 +83,8 @@ void run_aead_benchmark(const aead_algorithm_t *algo,
         /* --- FASE 2: MISURAZIONE WATERMARK STACK --- */
         hal_stack_paint();
 
-        /* --- FASE 3: MISURAZIONE CICLI E LATENZA --- */
-        uint32_t start_cycles = hal_read_cycles();
+        /* --- FASE 3: MISURAZIONE CICLI E LATENZA (zero I/O nel loop!) --- */
+        uint64_t total_cycles = 0;
 
         for (int i = 0; i < iterations; i++) {
             uint32_t s_start = hal_read_cycles();
@@ -81,33 +92,21 @@ void run_aead_benchmark(const aead_algorithm_t *algo,
             do_not_optimize_buffer(s_ciphertext_buf, ct_len);
             uint32_t s_end = hal_read_cycles();
 
-            uint32_t single_op_cycles = (s_end >= s_start) ? (s_end - s_start) : 0;
-            double s_us = cycles_to_us(single_op_cycles);
+            /* Aritmetica unsigned 32-bit: gestisce automaticamente un singolo wraparound DWT */
+            uint32_t single_op_cycles = (uint32_t)(s_end - s_start);
+            total_cycles += single_op_cycles;
 
-            /* In bare-metal senza sonde esterne, RAPL non c'e' (-1.000).
-             * ram_kb contiene qui la quantita' di stack usata in byte o KB.
-             * Per compatibilita' con gli script usiamo stack watermark. */
-            /* Stampa linea CSV campionata singolarmente per sample_id (come in Linux) */
-            /* Se si vuole evitare saturazione UART, si puo' inviare a batch o solo riassunto,
-             * ma per fedelta' al 100% con Linux stampiamo il record compatibile CSV: */
-            #if defined(EMIT_RAW_CSV_SAMPLES)
-            printf("\"%s\",%u,%u,%d,%.4f,%u,%.2f,-1.000,%u\r\n",
-                   algo->name,
-                   (unsigned)size,
-                   (unsigned)(ct_len > size ? ct_len - size : algo->fixed_overhead),
-                   i + 1,
-                   s_us,
-                   (unsigned)single_op_cycles,
-                   size > 0 ? ((double)single_op_cycles / (double)size) : 0.0,
-                   (unsigned)hal_stack_used_bytes());
+            #if EMIT_RAW_CSV_SAMPLES
+            if (i < AEAD_BENCH_ITERATIONS) {
+                s_sample_cycles[i] = single_op_cycles;
+            }
             #endif
         }
 
-        uint32_t end_cycles = hal_read_cycles();
+        /* Watermark letto subito dopo il loop critico, prima di qualsiasi printf() */
         uint32_t stack_used = hal_stack_used_bytes();
 
-        uint32_t total_cycles = (end_cycles >= start_cycles) ? (end_cycles - start_cycles) : 0;
-        uint32_t avg_cycles_per_op = (iterations > 0) ? (total_cycles / (uint32_t)iterations) : 0;
+        uint32_t avg_cycles_per_op = (iterations > 0) ? (uint32_t)(total_cycles / (uint64_t)iterations) : 0;
         double avg_elapsed_us = cycles_to_us(avg_cycles_per_op);
         double cycles_per_byte = (size > 0) ? ((double)avg_cycles_per_op / (double)size) : 0.0;
         size_t added_bytes = (ct_len >= size) ? (ct_len - size) : algo->fixed_overhead;
@@ -120,5 +119,24 @@ void run_aead_benchmark(const aead_algorithm_t *algo,
                (unsigned)avg_cycles_per_op,
                cycles_per_byte,
                (unsigned)stack_used);
+
+        /* Emissione CSV raw fuori dalla finestra di misura (compatibile con benchmark_core.hpp) */
+        #if EMIT_RAW_CSV_SAMPLES
+        {
+            int n_samples = (iterations < AEAD_BENCH_ITERATIONS) ? iterations : AEAD_BENCH_ITERATIONS;
+            for (int i = 0; i < n_samples; i++) {
+                double s_us = cycles_to_us(s_sample_cycles[i]);
+                printf("\"%s\",%u,%u,%d,%.4f,%u,%.2f,-1.000,%u\r\n",
+                       algo->name,
+                       (unsigned)size,
+                       (unsigned)added_bytes,
+                       i + 1,
+                       s_us,
+                       (unsigned)avg_cycles_per_op,
+                       cycles_per_byte,
+                       (unsigned)stack_used);
+            }
+        }
+        #endif
     }
 }

@@ -14,7 +14,10 @@ crypto_benchmarks/ubuntu22.04_armA72/python/
 radio_benchmarks/build/
 **/plots/
 **/build/
+**/build_m4
 **/.cache/
+crypto_benchmarks/embedded/lib/mbedtls/
+crypto_benchmarks/embedded/lib/pqm4/
 
 # File oggetto, librerie statiche e dinamiche, eseguibili
 **/*.o
