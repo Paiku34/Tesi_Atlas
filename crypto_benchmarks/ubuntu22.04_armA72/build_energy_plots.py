@@ -14,12 +14,14 @@ MANUAL_RESULTS_FILE = BASE_DIR.parent / "misura_energia_manuale" / "risultati_en
 
 
 def load_manual_results() -> pd.DataFrame:
-    if not MANUAL_RESULTS_FILE.exists():
+    local_file = DATA_DIR / "risultati_energia.csv"
+    target = local_file if local_file.exists() else MANUAL_RESULTS_FILE
+    if not target.exists():
         raise FileNotFoundError(
-            f"File non trovato: {MANUAL_RESULTS_FILE}. "
+            f"File non trovato: {target}. "
             "Esegui prima measure_energy.py."
         )
-    return pd.read_csv(MANUAL_RESULTS_FILE)
+    return pd.read_csv(target)
 
 
 def compute_bulk_energy(results: pd.DataFrame) -> pd.DataFrame:
@@ -60,10 +62,10 @@ def plot_bulk_energy(bulk_df: pd.DataFrame) -> None:
         g = group.sort_values("payload_bytes")
         plt.plot(g["payload_bytes"], g["e_dyn_uj"], marker="^", label=algo)
 
-    plt.xlabel("Payload Dimension (Bytes)")
-    plt.ylabel("Net Dynamic Energy per Packet (μJ)")
-    plt.title("Physical Energy Consumption per Packet")
-    plt.xticks([8, 16, 32, 64, 128, 256, 512, 1024])
+    plt.xlabel("Payload Size [Bytes]")
+    plt.ylabel("Net Energy per Packet [μJ]")
+    plt.title("Energy Consumption per Packet")
+    plt.xticks([32, 64, 128, 256, 512, 1024])
     plt.grid(True, alpha=0.4)
     plt.legend(frameon=True)
     plt.tight_layout()
@@ -73,11 +75,16 @@ def plot_bulk_energy(bulk_df: pd.DataFrame) -> None:
 
 def plot_keymgmt_energy(km_df: pd.DataFrame) -> None:
     plt.figure(figsize=(10, 5.5))
-    display_labels = km_df["scheme"].str.replace(" (Libsodium)", "", regex=False)
+    display_labels = (
+        km_df["scheme"]
+        .str.replace(" One-Way (PSK Auth)", "", regex=False)
+        .str.replace(r"\s*\([^)]*\)", "", regex=True)
+        .str.strip()
+    )
     plt.barh(display_labels, km_df["e_dyn_uj"], color="#e67e22", alpha=0.85)
     plt.gca().invert_yaxis()
-    plt.xlabel("Net Dynamic Energy Consumption (μJ)")
-    plt.title("Key Management Roadmap: Energy Consumption per Operation")
+    plt.xlabel("Net Energy Consumption [μJ]")
+    plt.title("Key Management Roadmap: Energy Consumption")
     plt.grid(True, axis="x", alpha=0.4)
     plt.tight_layout()
     plt.savefig(PLOTS_DIR / "key_management_energy.png", dpi=300)
