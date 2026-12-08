@@ -201,7 +201,7 @@ static void benchmark_kem_variant(const mlkem_variant_t *alg, mlkem_result_t *re
                    (unsigned)res->exchanged_bytes,
                    i + 1,
                    s_us,
-                   (unsigned)res->avg_cycles,
+                   (unsigned)samples[i],
                    (unsigned)res->stack_used_bytes);
         }
     }

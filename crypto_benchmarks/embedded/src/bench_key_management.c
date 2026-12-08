@@ -36,7 +36,7 @@ static void emit_km_csv_samples(const km_summary_t *res, const uint32_t *samples
                (unsigned)res->exchanged_bytes,
                i + 1,
                s_us,
-               (unsigned)res->avg_cycles,
+               (unsigned)samples[i],
                (unsigned)res->stack_used_bytes);
     }
 }

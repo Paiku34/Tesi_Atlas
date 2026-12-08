@@ -126,14 +126,15 @@ void run_aead_benchmark(const aead_algorithm_t *algo,
             int n_samples = (iterations < AEAD_BENCH_ITERATIONS) ? iterations : AEAD_BENCH_ITERATIONS;
             for (int i = 0; i < n_samples; i++) {
                 double s_us = cycles_to_us(s_sample_cycles[i]);
+                double s_cpb = (size > 0) ? ((double)s_sample_cycles[i] / (double)size) : 0.0;
                 printf("\"%s\",%u,%u,%d,%.4f,%u,%.2f,-1.000,%u\r\n",
                        algo->name,
                        (unsigned)size,
                        (unsigned)added_bytes,
                        i + 1,
                        s_us,
-                       (unsigned)avg_cycles_per_op,
-                       cycles_per_byte,
+                       (unsigned)s_sample_cycles[i],
+                       s_cpb,
                        (unsigned)stack_used);
             }
         }
