@@ -15,8 +15,8 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Os -Wall -Wextra -Wno-unused-parameter")
 # CONFIGURAZIONE TARGET (da adattare al tuo hardware)
 # =============================================================================
 if(NOT DEFINED TARGET_CLOCK_HZ)
-    set(TARGET_CLOCK_HZ 168000000)
-    message(STATUS "TARGET_CLOCK_HZ non definito, default: ${TARGET_CLOCK_HZ} Hz")
+    set(TARGET_CLOCK_HZ 48000000)
+    message(STATUS "TARGET_CLOCK_HZ non definito, default S32K144 FIRC: ${TARGET_CLOCK_HZ} Hz")
 endif()
 add_definitions(-DCLOCK_HZ=${TARGET_CLOCK_HZ})
 
@@ -101,6 +101,7 @@ endif()
 set(COMMON_SRCS
     src/bench_core.c
     src/hal/hal_cortexm.c
+    src/hal/startup_s32k144.c
     src/uart_retarget.c
     src/rng_seed.c
 )
