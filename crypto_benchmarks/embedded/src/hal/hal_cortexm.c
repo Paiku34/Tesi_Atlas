@@ -115,7 +115,7 @@ uint32_t hal_stack_used_bytes(void) {
     volatile uint32_t *p = (volatile uint32_t *)stack_bottom;
 
     /* Cerca il primo word che non è più il pattern → inizio dello stack usato */
-    while (*p == STACK_FILL_PATTERN) {
+    while ((uint32_t)p < (uint32_t)&_estack && *p == STACK_FILL_PATTERN) {
         p++;
     }
     return (uint32_t)&_estack - (uint32_t)p;

@@ -107,7 +107,7 @@ set(COMMON_SRCS
 )
 
 if(NOT DEFINED LINKER_SCRIPT)
-    set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/linker/cortexm4_example.ld")
+    set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/linker/s32k144.ld")
 endif()
 
 # Macro helper per configurare ciascun eseguibile (.elf, .bin, .hex, size report)
