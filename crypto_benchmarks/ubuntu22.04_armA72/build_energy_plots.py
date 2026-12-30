@@ -26,6 +26,17 @@ def load_manual_results() -> pd.DataFrame:
 
 def compute_bulk_energy(results: pd.DataFrame) -> pd.DataFrame:
     src = results[results["category"] == "AEAD Bulk Encryption"].copy()
+    summary_path = DATA_DIR / "bulk_encryption_summary_ci95.csv"
+    if summary_path.exists():
+        ref = pd.read_csv(summary_path)
+        def lookup_lat(row):
+            algo = str(row["algorithm"])
+            pl = int(row["payload_bytes"])
+            m = ref[(ref["Payload (B)"] == pl) & (ref["Algorithm"].str.startswith(algo.split(" (")[0] if algo.startswith("Ascon") else algo))]
+            return float(m["Mean Latency (us)"].iloc[0]) if not m.empty else float(row["reference_latency_us"])
+        src["reference_latency_us"] = src.apply(lookup_lat, axis=1)
+        src["e_dyn_uj"] = src["p_dyn_w"] * src["reference_latency_us"]
+        src["e_per_byte_nj"] = (src["e_dyn_uj"] * 1000.0) / src["payload_bytes"]
     return src.rename(
         columns={
             "algorithm": "algorithm",
@@ -42,6 +53,19 @@ def compute_bulk_energy(results: pd.DataFrame) -> pd.DataFrame:
 
 def compute_keymgmt_energy(results: pd.DataFrame) -> pd.DataFrame:
     src = results[results["category"] == "Key Management"].copy()
+    summary_path = DATA_DIR / "key_management_summary_ci95.csv"
+    if summary_path.exists():
+        ref = pd.read_csv(summary_path)
+        def lookup_km_lat(row):
+            name = str(row["algorithm"]).split(" (")[0]
+            m = ref[ref["Scheme"].str.startswith(name)]
+            return float(m["Mean Latency (us)"].iloc[0]) if not m.empty else float(row["reference_latency_us"])
+        src["reference_latency_us"] = src.apply(lookup_km_lat, axis=1)
+        src["e_dyn_uj"] = src["p_dyn_w"] * src["reference_latency_us"]
+        src["e_per_byte_nj"] = src.apply(
+            lambda r: (r["e_dyn_uj"] * 1000.0) / r["payload_bytes"] if r["payload_bytes"] > 0 else 0.0,
+            axis=1,
+        )
     return src.rename(
         columns={
             "algorithm": "scheme",
